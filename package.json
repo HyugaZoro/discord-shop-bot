@@ -1,0 +1,17 @@
+{
+  "name": "meet-shop-bot",
+  "version": "1.0.0",
+  "description": "All-in-one Discord shop, ticket, moderation, and community bot for bot-hosting.net",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test tests/bot.test.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.3",
+    "dotenv": "^16.4.5"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
