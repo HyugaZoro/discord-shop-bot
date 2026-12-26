@@ -9,7 +9,8 @@ const { Storage, findProduct, generateId } = require('../utils/storage');
 const { isOwner, isOwnerOrAdmin, isStaff, isClient, hasPermissionLevel, canModerateTarget } = require('../utils/permissions');
 const { escapeHtml, buildHtmlTranscript } = require('../utils/transcript');
 const { pickWinners } = require('../utils/giveawayManager');
-const { parseHexColor, COLORS } = require('../utils/embeds');
+const { parseHexColor, createEmbed, COLORS } = require('../utils/embeds');
+const { buildProductComponents } = require('../utils/productEmbed');
 const { extractId } = require('../utils/parsers');
 
 describe('Duration utilities', () => {
@@ -128,5 +129,28 @@ describe('Transcript, Giveaway & Parsers', () => {
     assert.equal(extractId('<@!123456789012345678>'), '123456789012345678');
     assert.equal(extractId('<#987654321098765432>'), '987654321098765432');
     assert.equal(extractId('<@&555555555555555555>'), '555555555555555555');
+  });
+
+  it('creates clean embeds without timestamps or footers', () => {
+    const embed = createEmbed({ title: 'Clean', description: 'No watermark', footer: 'Should be ignored' });
+    assert.equal(embed.data.timestamp, undefined);
+    assert.equal(embed.data.footer, undefined);
+  });
+
+  it('builds Buy product button and default ticket panel preset', () => {
+    const rows = buildProductComponents({ id: 'PRD-123456', name: 'Nitro Boost' });
+    const btn = rows[0].components[0].data;
+    assert.equal(btn.custom_id, 'product_buy:PRD-123456');
+    assert.equal(btn.label, 'Buy Nitro Boost');
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meetshop-preset-'));
+    try {
+      const store = new Storage(tmpDir);
+      const cfg = store.getGuildConfig('999');
+      assert.equal(cfg.ticketPanel.activePresetId, 'default');
+      assert.equal(cfg.ticketPanel.presets.default.buttons.length, 6);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

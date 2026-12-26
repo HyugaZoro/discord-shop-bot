@@ -1,3 +1,4 @@
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { createEmbed, COLORS } = require('./embeds');
 const { storage } = require('./storage');
 
@@ -27,12 +28,28 @@ function buildProductEmbed(product) {
       { name: 'Availability', value: formatStockStatus(Number(product.stock || 0)), inline: true },
       { name: 'Product ID', value: `\`${product.id}\``, inline: true },
     ],
-    footer: 'Open a ticket via the Ticket Panel to purchase!',
   });
 }
 
 /**
- * Posts or updates a product's embed in its assigned Discord channel (if configured).
+ * Builds the "Buy <Product Name>" button row for product channel embeds.
+ * @param {object} product
+ * @returns {ActionRowBuilder[]}
+ */
+function buildProductComponents(product) {
+  const label = `Buy ${product.name}`.slice(0, 80);
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`product_buy:${product.id}`)
+      .setLabel(label)
+      .setEmoji('🛒')
+      .setStyle(ButtonStyle.Success)
+  );
+  return [row];
+}
+
+/**
+ * Posts or updates a product's embed and Buy button in its assigned Discord channel (if configured).
  * @param {import('discord.js').Guild} guild
  * @param {object} product
  */
@@ -46,16 +63,17 @@ async function syncProductChannelMessage(guild, product) {
     if (!channel || !channel.isTextBased()) return;
 
     const embed = buildProductEmbed(product);
+    const components = buildProductComponents(product);
 
     if (product.messageId) {
       const existing = await channel.messages.fetch(product.messageId).catch(() => null);
       if (existing) {
-        await existing.edit({ embeds: [embed] });
+        await existing.edit({ embeds: [embed], components });
         return;
       }
     }
 
-    const sent = await channel.send({ embeds: [embed] });
+    const sent = await channel.send({ embeds: [embed], components });
     storage.updateGuildConfig(guild.id, (cfg) => {
       if (cfg.products[product.id]) {
         cfg.products[product.id].messageId = sent.id;
@@ -69,5 +87,6 @@ async function syncProductChannelMessage(guild, product) {
 module.exports = {
   formatStockStatus,
   buildProductEmbed,
+  buildProductComponents,
   syncProductChannelMessage,
 };

@@ -1,15 +1,14 @@
-const { ActionRowBuilder, ButtonBuilder, ChannelType } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType } = require('discord.js');
 const { createEmbed, errorEmbed, successEmbed, COLORS } = require('../../utils/embeds');
 const { resolveChannel } = require('../../utils/parsers');
-const { TICKET_CATEGORIES } = require('../../utils/ticketManager');
 
 module.exports = {
   name: 'ticketpanel',
   category: 'Tickets',
   permission: 'staff',
-  description: 'Posts a ticket panel with Nitro, Boosts, Decorations, Other, Support, and Giveaway Claim.',
+  description: 'Posts the active ticket panel preset (default or custom preset from ?ticketpanelset).',
   usage: '?ticketpanel [#channel]',
-  async execute(message, args) {
+  async execute(message, args, { config }) {
     const guild = message.guild;
     const targetChannel = args[0]
       ? await resolveChannel(guild, args[0], [ChannelType.GuildText, ChannelType.GuildAnnouncement])
@@ -19,45 +18,50 @@ module.exports = {
       return message.channel.send({ embeds: [errorEmbed('Invalid Channel', 'Please mention a valid text channel.')] });
     }
 
+    const panelCfg = config.ticketPanel || {};
+    const activeId = panelCfg.activePresetId || 'default';
+    const preset = panelCfg.presets?.[activeId] || panelCfg.presets?.default;
+
+    if (!preset) {
+      return message.channel.send({
+        embeds: [errorEmbed('Missing Preset', 'No ticket panel preset found. Use `?ticketpanelset` to create one.')],
+      });
+    }
+
     const panelEmbed = createEmbed({
-      title: `🎫 ${guild.name} — Support & Shop Tickets`,
-      description: [
-        'Need to buy an item, claim a giveaway, or get support? Click a category button below to open a private ticket!',
-        '',
-        '⚡ **Nitro** — Discord Nitro purchases',
-        '🚀 **Boosts** — Server Boosts & upgrades',
-        '✨ **Decorations** — Avatar decorations & profile effects',
-        '🛒 **Other** — Any other shop items or inquiries',
-        '🛠️ **Support** — Help with orders or issues',
-        '🎁 **Giveaway Claim** — Claim a giveaway prize',
-      ].join('\n'),
+      title: preset.title || `🎫 ${guild.name} — Support & Shop Tickets`,
+      description: preset.description || 'Click a button below to open a ticket.',
       color: COLORS.PRIMARY,
-      footer: 'Please open only one ticket per request.',
     });
 
-    const row1 = new ActionRowBuilder().addComponents(
-      TICKET_CATEGORIES.slice(0, 3).map((cat) =>
-        new ButtonBuilder()
-          .setCustomId(`ticket_open:${cat.key}`)
-          .setLabel(`${cat.emoji} ${cat.label}`)
-          .setStyle(cat.style)
-      )
-    );
+    const buttons = (preset.buttons || []).slice(0, 10);
+    const rows = [];
+    for (let i = 0; i < buttons.length; i += 5) {
+      const slice = buttons.slice(i, i + 5);
+      const row = new ActionRowBuilder().addComponents(
+        slice.map((btn, idx) => {
+          const builder = new ButtonBuilder()
+            .setCustomId(`ticket_open:${btn.key}`)
+            .setLabel(btn.label.slice(0, 80))
+            .setStyle(
+              btn.key === 'giveaway_claim'
+                ? ButtonStyle.Success
+                : i + idx < 3
+                ? ButtonStyle.Primary
+                : ButtonStyle.Secondary
+            );
+          if (btn.emoji) builder.setEmoji(btn.emoji);
+          return builder;
+        })
+      );
+      rows.push(row);
+    }
 
-    const row2 = new ActionRowBuilder().addComponents(
-      TICKET_CATEGORIES.slice(3, 6).map((cat) =>
-        new ButtonBuilder()
-          .setCustomId(`ticket_open:${cat.key}`)
-          .setLabel(`${cat.emoji} ${cat.label}`)
-          .setStyle(cat.style)
-      )
-    );
-
-    await targetChannel.send({ embeds: [panelEmbed], components: [row1, row2] });
+    await targetChannel.send({ embeds: [panelEmbed], components: rows });
 
     if (targetChannel.id !== message.channel.id) {
       await message.channel.send({
-        embeds: [successEmbed('Ticket Panel Posted', `Ticket panel sent to <#${targetChannel.id}>.`)],
+        embeds: [successEmbed('Ticket Panel Posted', `Posted **${preset.name}** preset in <#${targetChannel.id}>.`)],
       });
     }
   },

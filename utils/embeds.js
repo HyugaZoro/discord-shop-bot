@@ -23,16 +23,15 @@ function parseHexColor(input, fallback = COLORS.PRIMARY) {
 }
 
 /**
- * Creates a styled EmbedBuilder with optional fields and timestamp.
+ * Creates a styled EmbedBuilder without any footer watermark or timestamp.
  * @param {object} options
  * @returns {EmbedBuilder}
  */
-function createEmbed({ title, description, color = COLORS.PRIMARY, fields, footer, image, thumbnail } = {}) {
-  const embed = new EmbedBuilder().setColor(color).setTimestamp();
+function createEmbed({ title, description, color = COLORS.PRIMARY, fields, image, thumbnail } = {}) {
+  const embed = new EmbedBuilder().setColor(color);
   if (title) embed.setTitle(title);
   if (description) embed.setDescription(description);
   if (Array.isArray(fields) && fields.length > 0) embed.addFields(fields);
-  if (footer) embed.setFooter(typeof footer === 'string' ? { text: footer } : footer);
   if (image) embed.setImage(image);
   if (thumbnail) embed.setThumbnail(thumbnail);
   return embed;
